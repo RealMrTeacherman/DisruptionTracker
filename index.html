@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calm Days Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⭐</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#faf6ef; --surface:#ffffff; --ink:#2b2a33; --muted:#76727e; --line:#ebe3d6;
+  --calm:#2a9585; --calm-soft:#e2f3ef; --flag:#dc6049; --flag-soft:#fde8e2; --sun:#f0b23f; --sun-soft:#fdf3dc;
+  --shadow:0 1px 2px rgba(60,40,20,.06),0 2px 8px rgba(60,40,20,.05);
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1b1a1f; --surface:#25242b; --ink:#f2efe9; --muted:#a39fab; --line:#36343d;
+    --calm:#5cc3b3; --calm-soft:#1d3834; --flag:#f08b75; --flag-soft:#44261f; --sun:#f3c264; --sun-soft:#3b311c;
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1b1a1f; --surface:#25242b; --ink:#f2efe9; --muted:#a39fab; --line:#36343d;
+  --calm:#5cc3b3; --calm-soft:#1d3834; --flag:#f08b75; --flag-soft:#44261f; --sun:#f3c264; --sun-soft:#3b311c;
+  --shadow:none; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"Atkinson Hyperlegible Next",Verdana,serif;
+  -webkit-tap-highlight-color:transparent; line-height:1.35;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 40px}
+
+/* Header */
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 10px;border-bottom:1px solid var(--line)}
+.dayrow{display:flex;align-items:center;gap:10px}
+.navbtn{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:1.4rem;font-weight:700;flex:none;box-shadow:var(--shadow)}
+.navbtn:disabled{opacity:.35;cursor:default}
+.daylabel{flex:1;text-align:center;min-width:0}
+.daylabel .date{font-weight:800;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.daylabel .sub{font-size:.85rem;color:var(--muted);margin-top:2px}
+.syncline{font-size:.72rem;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:5px}
+.syncline i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+.syncline.ok i{background:var(--calm)}
+.syncline.warn i{background:var(--sun)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--sun-soft);color:var(--ink);font-weight:700;font-size:.78rem;margin-left:4px}
+.tabs{display:flex;gap:6px;margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tab{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:10px;font-weight:700;color:var(--muted)}
+.tab[aria-selected="true"]{background:var(--calm-soft);color:var(--calm)}
+
+/* Mark view */
+.hint{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 2px 10px;font-size:.9rem;color:var(--muted);flex-wrap:wrap}
+.counts b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.tile{
+  position:relative;min-height:66px;padding:10px 12px;border-radius:16px;
+  border:2px solid var(--line);background:var(--surface);box-shadow:var(--shadow);
+  font-weight:700;font-size:1.08rem;text-align:left;
+  transition:background .15s,border-color .15s,transform .08s;
+  user-select:none;-webkit-user-select:none;
+}
+.tile:active{transform:scale(.97)}
+.tile .streak{display:block;font-size:.75rem;font-weight:600;color:var(--muted);margin-top:3px}
+.tile.flagged{background:var(--flag-soft);border-color:var(--flag)}
+.tile.flagged .streak{color:var(--flag)}
+.tile.flagged::after{
+  content:"!";position:absolute;top:-8px;right:-6px;width:24px;height:24px;border-radius:50%;
+  background:var(--flag);color:#fff;font-weight:800;font-size:.9rem;display:grid;place-items:center;
+}
+.note{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--sun-soft);font-size:.9rem}
+
+/* Earned view */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px;box-shadow:var(--shadow)}
+.card h2{font-size:1.05rem;margin:0 0 4px}
+.card .cap{font-size:.85rem;color:var(--muted);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:5px 11px;border-radius:999px;background:var(--calm-soft);color:var(--ink);font-weight:600;font-size:.95rem}
+.btnrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:12px;font-weight:700}
+.btn.primary{background:var(--calm);border-color:var(--calm);color:#fff}
+.btn.danger{color:var(--flag);border-color:var(--flag)}
+.rows{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:minmax(90px,1fr) auto 60px;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{display:flex;gap:4px;flex-wrap:nowrap}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);flex:none}
+.dot.ok{background:var(--calm);border-color:var(--calm)}
+.dot.no{background:var(--flag-soft);border-color:var(--flag)}
+.dot.sel{outline:2px solid var(--sun);outline-offset:1px}
+.score{text-align:right;font-weight:800;font-size:1.05rem}
+.score small{display:block;font-weight:600;font-size:.72rem;color:var(--muted)}
+.perfect .score{color:var(--calm)}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+@media (max-width:520px){ .dot{width:9px;height:9px;border-width:1.5px} .dots{gap:3px} .row{grid-template-columns:minmax(70px,1fr) auto 48px;gap:8px} }
+
+/* Setup view */
+label.lbl{display:block;font-weight:700;margin:0 0 6px}
+textarea,input[type=date]{
+  width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px;
+}
+textarea{min-height:220px;resize:vertical;line-height:1.5}
+.sched{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.sitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--line);font-size:.95rem}
+.sitem:first-child{border-top:0}
+.sitem .lnk{border:0;background:none;color:var(--muted);font-weight:600;font-size:.85rem;padding:6px}
+.sitem.skipped{color:var(--muted);text-decoration:line-through}
+.sitem.skipped .lnk{text-decoration:none;color:var(--calm)}
+
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:1.15rem;margin-bottom:6px}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:.92rem;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:90vw;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+[hidden]{display:none!important}
+
+.gate{max-width:460px;margin:0 auto;padding:10vh 16px 40px}
+.gate h1{font-size:1.5rem;margin:0 0 8px}
+.gate .stack{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
+.gate .err{color:var(--flag);font-weight:600;font-size:.9rem;min-height:1.2em;margin:10px 0 0}
+.gate .lnk{border:0;background:none;color:var(--muted);font-weight:600;font-size:.88rem;padding:8px 0;text-decoration:underline}
+input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.btn:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+</style>
+</head>
+<body>
+<header id="appHeader" hidden>
+  <div class="wrap" style="padding-bottom:0">
+    <div class="dayrow">
+      <button class="navbtn" id="prev" aria-label="Previous day">‹</button>
+      <div class="daylabel">
+        <div class="date" id="dateLabel">—</div>
+        <div class="sub" id="dayNum"></div>
+        <div class="syncline" id="sync"><i></i><span>Connecting…</span></div>
+      </div>
+      <button class="navbtn" id="next" aria-label="Next day">›</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="mark" aria-selected="true">✋ Mark</button>
+      <button class="tab" role="tab" data-tab="earned" aria-selected="false">⭐ Earned</button>
+      <button class="tab" role="tab" data-tab="setup" aria-selected="false">⚙️ Setup</button>
+    </div>
+  </div>
+</header>
+
+<section class="gate" id="gate">
+  <div class="card" id="gateCard"><p class="cap">Loading…</p></div>
+</section>
+
+<main class="wrap" id="appMain" hidden>
+  <section id="view-mark">
+    <div class="hint">
+      <span>Tap a name if they were disruptive. Tap again to undo.</span>
+      <span class="counts" id="counts"></span>
+    </div>
+    <p class="note" id="dayNote" hidden></p>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="emptyMark" hidden><b>No students yet</b>Add your class list in Setup to get started.</div>
+  </section>
+
+  <section id="view-earned" hidden>
+    <div class="card">
+      <h2 id="todayTitle">Not disruptive today</h2>
+      <p class="cap" id="todayCap"></p>
+      <div class="chips" id="todayChips"></div>
+      <div class="btnrow"><button class="btn primary" id="copyToday">Copy this list</button></div>
+    </div>
+    <div class="card">
+      <h2>Days earned</h2>
+      <p class="cap" id="earnedCap"></p>
+      <div class="rows" id="rows"></div>
+      <div class="legend">
+        <span><i class="dot ok"></i>Earned</span>
+        <span><i class="dot no"></i>Disruptive</span>
+        <span><i class="dot"></i>Coming up</span>
+        <span><i class="dot sel"></i>Selected day</span>
+      </div>
+      <div class="btnrow"><button class="btn" id="copyAll">Copy all totals</button></div>
+    </div>
+  </section>
+
+  <section id="view-setup" hidden>
+    <div class="card">
+      <label class="lbl" for="names">Class list</label>
+      <p class="cap">One name per line. Only first names are kept, and they’re encrypted on this device before saving. The server only ever sees student numbers.</p>
+      <textarea id="names" placeholder="Ava&#10;Ben&#10;Carlos&#10;…"></textarea>
+      <div class="btnrow"><button class="btn primary" id="saveNames">Save class list</button></div>
+    </div>
+    <div class="card">
+      <label class="lbl" for="start">First tracking day</label>
+      <input type="date" id="start">
+      <p class="cap" style="margin-top:12px">Your 13 school days (weekends skipped). Tap “No school” for a holiday or day off, and the schedule extends by a day.</p>
+      <div class="sched" id="sched"></div>
+    </div>
+    <div class="card">
+      <label class="lbl">Start fresh</label>
+      <p class="cap">Clears every mark but keeps your class list.</p>
+      <button class="btn danger" id="reset">Clear all marks</button>
+    </div>
+    <div class="card">
+      <label class="lbl">Account</label>
+      <p class="cap" id="whoami"></p>
+      <button class="btn" id="signOut">Sign out and forget key on this device</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ======================= SETTINGS — fill these in =======================
+// Paste your web app config from Firebase console → Project settings → Your apps.
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA4yv0Pyu9HIUv5lM5BlBnrlJEio-rtVo0",
+  authDomain: "disruptiontracker.firebaseapp.com",
+  projectId: "disruptiontracker",
+  storageBucket: "disruptiontracker.firebasestorage.app",
+  messagingSenderId: "965667927944",
+  appId: "1:965667927944:web:da5a7a52bd407fb9abec3d"
+};
+// Only Google accounts on this domain can sign in, e.g. "yourdistrict.k12.or.us".
+// Leave "" to allow any Google account (not recommended).
+const ALLOWED_DOMAIN = "creswell.k12.or.us";
+// ========================================================================
+
+(function(){
+  const TOTAL = 13;
+  const $ = id => document.getElementById(id);
+
+  // ---------- Dates ----------
+  const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const parse = s => { const p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); };
+  const todayStr = () => ymd(new Date());
+  const fmtLong = s => parse(s).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  const fmtShort = s => parse(s).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+  function defaultStart(){ const d=new Date(); while(d.getDay()===0||d.getDay()===6) d.setDate(d.getDate()+1); return ymd(d); }
+  const firstName = x => String(x||'').trim().split(/\s+/)[0].slice(0,30);
+
+  // ---------- Encryption (names never leave the device unencrypted) ----------
+  const te=new TextEncoder(), td=new TextDecoder();
+  const b64 = u8 => { let s=''; u8.forEach(c=>s+=String.fromCharCode(c)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+  async function deriveKey(pass, saltB64){
+    const base=await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2', salt:unb64(saltB64), iterations:310000, hash:'SHA-256'},
+      base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+  }
+  async function encryptNames(k, obj){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, te.encode(JSON.stringify(obj))));
+    return {iv:b64(iv), ct:b64(ct)};
+  }
+  async function decryptNames(k, blob){
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(blob.iv)}, k, unb64(blob.ct));
+    return JSON.parse(td.decode(pt));
+  }
+
+  // Key kept on this device only, as a non-exportable key in IndexedDB.
+  function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('calmDaysKeys',1); r.onupgradeneeded=()=>r.result.createObjectStore('keys'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+  async function keyGet(id){ try{ const db=await idb(); return await new Promise(res=>{ const q=db.transaction('keys').objectStore('keys').get(id); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }catch(e){ return null; } }
+  async function keyPut(id,k){ try{ const db=await idb(); await new Promise(res=>{ const t=db.transaction('keys','readwrite'); t.objectStore('keys').put(k,id); t.oncomplete=res; t.onerror=res; }); }catch(e){} }
+  async function keyClear(){ try{ const db=await idb(); await new Promise(res=>{ const t=db.transaction('keys','readwrite'); t.objectStore('keys').clear(); t.oncomplete=res; t.onerror=res; }); }catch(e){} }
+
+  // ---------- Firebase ----------
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth=firebase.auth();
+  const fs=firebase.firestore();
+  fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+
+  // ---------- State ----------
+  let uid=null, email='', docRef=null, unsub=null;
+  let key=null, keySalt=null, namesBlob=null, lastDoc=null;
+  let state=blank();
+  let days=schoolDays(), cur=pickDay(days), tab='mark', touchedTab=false, appShown=false;
+  let writeTimer=null, writing=false;
+
+  function blank(){ return {ids:[], names:{}, start:defaultStart(), skip:[], marks:{}, nextId:1}; }
+  function roster(){ return state.ids.map(id=>({id, name: state.names[id] || ('Student '+id)})); }
+  function cleanMarks(m){ const out={}; if(m && typeof m==='object') Object.keys(m).forEach(k=>{ if(Array.isArray(m[k]) && m[k].length) out[k]=m[k].map(Number); }); return out; }
+
+  function schoolDays(){
+    const out=[], d=parse(state.start); let guard=0;
+    while(out.length<TOTAL && guard<400){
+      const w=d.getDay(), s=ymd(d);
+      if(w!==0 && w!==6 && state.skip.indexOf(s)===-1) out.push(s);
+      d.setDate(d.getDate()+1); guard++;
+    }
+    return out;
+  }
+  function pickDay(ds){
+    const t=todayStr(), i=ds.indexOf(t);
+    if(i>=0) return i;
+    if(t<ds[0]) return 0;
+    if(t>ds[ds.length-1]) return ds.length-1;
+    for(let k=0;k<ds.length;k++) if(ds[k]>t) return k;
+    return 0;
+  }
+  const marksFor = day => state.marks[day] || [];
+  const isFlagged = (day,id) => marksFor(day).indexOf(id)!==-1;
+  const countedDays = () => { const t=todayStr(); return days.filter(d=>d<=t); };
+  const earned = id => countedDays().filter(d=>!isFlagged(d,id)).length;
+
+  // ---------- Sync ----------
+  function setSync(kind){
+    const map={
+      connecting:['','Connecting…'],
+      saving:['','Saving…'],
+      synced:['ok','Saved'],
+      offline:['warn','Offline — saved here, will sync when you’re back online'],
+      error:['warn','Couldn’t save — check your connection']
+    };
+    const m=map[kind]||map.error, el=$('sync');
+    el.className='syncline '+m[0]; el.querySelector('span').textContent=m[1];
+  }
+  function payload(){
+    return { v:1, ids:state.ids, nextId:state.nextId, start:state.start, skip:state.skip, marks:state.marks,
+      keySalt, names:namesBlob, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  }
+  function save(){ if(!docRef) return; setSync(navigator.onLine===false?'offline':'saving'); clearTimeout(writeTimer); writeTimer=setTimeout(pushRemote,500); }
+  function pushRemote(){
+    writeTimer=null;
+    if(writing){ writeTimer=setTimeout(pushRemote,300); return Promise.resolve(); }
+    writing=true;
+    return docRef.set(payload()).then(()=>{ writing=false; if(!writeTimer) setSync('synced'); },
+      ()=>{ writing=false; setSync('error'); });
+  }
+  window.addEventListener('offline', ()=>setSync('offline'));
+  window.addEventListener('online', ()=>setSync(writeTimer||writing?'saving':'synced'));
+
+  async function applyRemote(d){
+    let names={};
+    if(d.names && d.names.ct){
+      names = (namesBlob && namesBlob.ct===d.names.ct) ? state.names : await decryptNames(key, d.names);
+    }
+    namesBlob=d.names||null;
+    const keepDay=days[cur];
+    state={ ids:(d.ids||[]).map(Number), names, start:d.start||defaultStart(),
+      skip:Array.isArray(d.skip)?d.skip:[], marks:cleanMarks(d.marks), nextId:Number(d.nextId)||1 };
+    days=schoolDays();
+    const i=days.indexOf(keepDay); cur=i>=0?i:pickDay(days);
+  }
+
+  async function handleSnap(snap){
+    if(!snap.exists){
+      if(snap.metadata.fromCache) return;          // wait for the server
+      lastDoc=null; showGate('newkey',{mode:'first'}); return;
+    }
+    if(appShown && (snap.metadata.hasPendingWrites || writeTimer || writing)) return;
+    const d=snap.data(); lastDoc=d;
+    if(!d.keySalt || !d.names){ showGate('newkey',{mode:'first'}); return; }
+    if(!key || keySalt!==d.keySalt){
+      keySalt=d.keySalt;
+      key=await keyGet(uid+':'+keySalt);
+      if(!key){ showGate('unlock'); return; }
+    }
+    try{ await applyRemote(d); }
+    catch(e){ key=null; showGate('unlock',{err:'Your class key changed on another device. Enter the new one.'}); return; }
+    if(!snap.metadata.fromCache) setSync('synced');
+    if(!appShown){ tab = state.ids.length ? 'mark' : 'setup'; showApp(); } else render();
+  }
+
+  // ---------- Sign-in gate ----------
+  function el(tag, props, ...kids){ const e=document.createElement(tag); Object.assign(e, props||{}); kids.forEach(k=>e.append(k)); return e; }
+  function showGate(kind, opts){
+    opts=opts||{}; appShown=false;
+    $('appHeader').hidden=true; $('appMain').hidden=true; $('gate').hidden=false;
+    const card=$('gateCard'); card.innerHTML='';
+    const err=el('p',{className:'err'}); err.textContent=opts.err||'';
+    if(kind==='loading'){ card.append(el('p',{className:'cap',textContent:'Loading your tracker…'})); return; }
+    if(kind==='signin'){
+      const btn=el('button',{className:'btn primary',textContent:'Sign in with Google'});
+      btn.onclick=signIn;
+      card.append(el('h1',{textContent:'Calm Days Tracker'}),
+        el('p',{className:'cap',textContent: ALLOWED_DOMAIN ? 'Sign in with your '+ALLOWED_DOMAIN+' Google account.' : 'Sign in with your school Google account.'}),
+        btn, err);
+      return;
+    }
+    if(kind==='error'){
+      const btn=el('button',{className:'btn',textContent:'Sign out'}); btn.onclick=()=>auth.signOut();
+      card.append(el('h1',{textContent:'Something went wrong'}), el('p',{className:'cap',textContent:opts.msg||''}), btn);
+      return;
+    }
+    if(kind==='newkey'){
+      const reset=opts.mode==='reset';
+      const p1=el('input',{type:'password',autocomplete:'new-password',placeholder:'Class key (6+ characters)'});
+      const p2=el('input',{type:'password',autocomplete:'new-password',placeholder:'Type it again'});
+      const go=el('button',{className:'btn primary',textContent:'Create class key'});
+      go.onclick=async ()=>{
+        if(p1.value.length<6){ err.textContent='Use at least 6 characters.'; return; }
+        if(p1.value!==p2.value){ err.textContent='The two keys don’t match.'; return; }
+        go.disabled=true; go.textContent='Creating…';
+        await createKey(p1.value, reset);
+      };
+      const cancel=el('button',{className:'btn',textContent: reset?'Back':'Sign out'});
+      cancel.onclick=()=> reset ? showGate('unlock') : auth.signOut();
+      card.append(el('h1',{textContent: reset?'Start a new class key':'Create a class key'}),
+        el('p',{className:'cap',textContent: reset
+          ? 'Marks and day totals are kept. Student names are cleared, so you’ll retype your class list in Setup. Type it in the same order and each student keeps their history.'
+          : 'This key scrambles student names on your device before anything is saved. You’ll type it once on each device you use. Nobody can recover it for you, so pick something you’ll remember.'}),
+        el('div',{className:'stack'},p1,p2), el('div',{className:'btnrow'},go,cancel), err);
+      p1.focus();
+      return;
+    }
+    if(kind==='unlock'){
+      const p=el('input',{type:'password',autocomplete:'current-password',placeholder:'Class key'});
+      const go=el('button',{className:'btn primary',textContent:'Unlock'});
+      const tryIt=async ()=>{
+        if(!p.value) return;
+        go.disabled=true; go.textContent='Checking…';
+        const k=await deriveKey(p.value, lastDoc.keySalt);
+        try{
+          await decryptNames(k, lastDoc.names);
+          key=k; keySalt=lastDoc.keySalt; namesBlob=null;
+          await keyPut(uid+':'+keySalt, k);
+          await applyRemote(lastDoc);
+          tab = state.ids.length ? 'mark' : 'setup'; showApp(); setSync('synced');
+        }catch(e){ err.textContent='That key doesn’t match. Try again.'; go.disabled=false; go.textContent='Unlock'; p.select(); }
+      };
+      go.onclick=tryIt; p.onkeydown=e=>{ if(e.key==='Enter') tryIt(); };
+      const forgot=el('button',{className:'lnk',textContent:'Forgot your key? Start a new one'});
+      forgot.onclick=()=>showGate('newkey',{mode:'reset'});
+      card.append(el('h1',{textContent:'Enter your class key'}),
+        el('p',{className:'cap',textContent:'Student names are encrypted. Enter your class key to show them on this device.'}),
+        el('div',{className:'stack'},p), el('div',{className:'btnrow'},go), err, forgot);
+      p.focus();
+    }
+  }
+
+  async function createKey(pass, reset){
+    keySalt=b64(crypto.getRandomValues(new Uint8Array(16)));
+    key=await deriveKey(pass, keySalt);
+    await keyPut(uid+':'+keySalt, key);
+    if(reset && lastDoc){
+      state={ ids:(lastDoc.ids||[]).map(Number), names:{}, start:lastDoc.start||defaultStart(),
+        skip:lastDoc.skip||[], marks:cleanMarks(lastDoc.marks), nextId:Number(lastDoc.nextId)||1 };
+    } else state=blank();
+    namesBlob=await encryptNames(key, state.names);
+    days=schoolDays(); cur=pickDay(days);
+    tab='setup'; showApp();
+    setSync('saving');
+    pushRemote();
+  }
+
+  async function signIn(){
+    const provider=new firebase.auth.GoogleAuthProvider();
+    const params={prompt:'select_account'}; if(ALLOWED_DOMAIN) params.hd=ALLOWED_DOMAIN;
+    provider.setCustomParameters(params);
+    try{ await auth.signInWithPopup(provider); }
+    catch(e){
+      if(e && (e.code==='auth/popup-blocked' || e.code==='auth/operation-not-supported-in-this-environment')) auth.signInWithRedirect(provider);
+      else if(e && e.code!=='auth/popup-closed-by-user' && e.code!=='auth/cancelled-popup-request') showGate('signin',{err:'Sign-in didn’t work. Try again.'});
+    }
+  }
+
+  auth.onAuthStateChanged(async user=>{
+    if(unsub){ unsub(); unsub=null; }
+    key=null; keySalt=null; namesBlob=null; lastDoc=null; state=blank();
+    if(!user){ uid=null; docRef=null; showGate('signin'); return; }
+    if(ALLOWED_DOMAIN && !(user.email||'').toLowerCase().endsWith('@'+ALLOWED_DOMAIN.toLowerCase())){
+      await auth.signOut(); showGate('signin',{err:'Use your '+ALLOWED_DOMAIN+' account.'}); return;
+    }
+    uid=user.uid; email=user.email||'';
+    docRef=fs.collection('calmDays').doc(uid);
+    showGate('loading');
+    unsub=docRef.onSnapshot(snap=>{ handleSnap(snap); },
+      ()=>{ if(!appShown) showGate('error',{msg:'Couldn’t load your tracker. Check your connection, then reload the page.'}); else setSync('error'); });
+  });
+
+  // ---------- App rendering ----------
+  function showApp(){
+    appShown=true;
+    $('gate').hidden=true; $('appHeader').hidden=false; $('appMain').hidden=false;
+    render(); window.scrollTo(0,0);
+  }
+  function render(){
+    if(!appShown) return;
+    renderHeader();
+    if(tab==='mark') renderMark();
+    if(tab==='earned') renderEarned();
+    if(tab==='setup') renderSetup();
+  }
+  function renderHeader(){
+    const day=days[cur];
+    $('dateLabel').textContent=fmtLong(day);
+    $('dayNum').textContent='Day '+(cur+1)+' of '+TOTAL;
+    if(day===todayStr()) $('dayNum').append(el('span',{className:'pill',textContent:'Today'}));
+    $('prev').disabled=cur===0; $('next').disabled=cur===days.length-1;
+    document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===tab)));
+    ['mark','earned','setup'].forEach(v=>{ $('view-'+v).hidden = v!==tab; });
+  }
+  function renderMark(){
+    const grid=$('grid'), day=days[cur], list=roster();
+    grid.innerHTML=''; $('emptyMark').hidden=list.length>0;
+    let flagged=0;
+    list.forEach(s=>{
+      const f=isFlagged(day,s.id); if(f) flagged++;
+      const b=el('button',{className:'tile'+(f?' flagged':'')});
+      b.setAttribute('aria-pressed',String(f)); b.dataset.id=s.id;
+      b.append(s.name, el('span',{className:'streak',textContent: f?'Disruptive':'⭐ '+earned(s.id)+' earned'}));
+      grid.appendChild(b);
+    });
+    const c=$('counts'); c.innerHTML='';
+    if(list.length) c.append(el('b',{textContent:list.length-flagged}),' on track · ',el('b',{textContent:flagged}),' marked');
+    const t=todayStr(), note=$('dayNote');
+    if(day>t){ note.hidden=false; note.textContent='This day hasn’t happened yet — marks here count once the day arrives.'; }
+    else if(day<t){ note.hidden=false; note.textContent='You’re editing a past day.'; }
+    else note.hidden=true;
+  }
+  const calmList = day => roster().filter(s=>!isFlagged(day,s.id));
+  function renderEarned(){
+    const day=days[cur], list=calmList(day), all=roster();
+    $('todayTitle').textContent='Not disruptive · '+fmtShort(day);
+    $('todayCap').textContent=list.length+' of '+all.length+' students';
+    const chips=$('todayChips'); chips.innerHTML='';
+    list.forEach(s=>chips.appendChild(el('span',{className:'chip',textContent:s.name})));
+    if(!all.length) chips.textContent='Add your class list in Setup.';
+    const counted=countedDays().length;
+    $('earnedCap').textContent = counted ? (counted+' of '+TOTAL+' days so far') : 'Tracking hasn’t started yet.';
+    const rows=$('rows'); rows.innerHTML='';
+    const t=todayStr();
+    all.map(s=>({s, e:earned(s.id)})).sort((a,b)=>b.e-a.e || a.s.name.localeCompare(b.s.name)).forEach(r=>{
+      const row=el('div',{className:'row'+(counted && r.e===counted?' perfect':'')});
+      const dots=el('div',{className:'dots'});
+      days.forEach((d,i)=>{
+        let cls='dot';
+        if(d<=t) cls+= isFlagged(d,r.s.id)?' no':' ok';
+        if(i===cur) cls+=' sel';
+        dots.appendChild(el('i',{className:cls}));
+      });
+      const sc=el('div',{className:'score',textContent:r.e}); sc.append(el('small',{textContent:r.e===1?'day':'days'}));
+      row.append(el('div',{className:'nm',textContent:r.s.name}), dots, sc);
+      rows.appendChild(row);
+    });
+  }
+  function renderSetup(){
+    const ta=$('names');
+    if(document.activeElement!==ta) ta.value = state.ids.filter(id=>state.names[id]).map(id=>state.names[id]).join('\n');
+    $('start').value=state.start;
+    $('whoami').textContent='Signed in as '+email+'. Signing out also removes your class key from this device — use it on shared computers.';
+    const sched=$('sched'); sched.innerHTML='';
+    const items=days.map(d=>({d, skipped:false}));
+    state.skip.forEach(s=>{ if(s>=state.start && s<=days[days.length-1]) items.push({d:s, skipped:true}); });
+    items.sort((a,b)=>a.d<b.d?-1:1);
+    let n=0;
+    items.forEach(it=>{
+      const b=el('button',{className:'lnk',textContent: it.skipped?'Restore':'No school'}); b.dataset.day=it.d;
+      sched.appendChild(el('div',{className:'sitem'+(it.skipped?' skipped':'')},
+        el('span',{textContent: it.skipped ? fmtShort(it.d)+' — no school' : (++n)+'. '+fmtShort(it.d)}), b));
+    });
+  }
+
+  // ---------- Events ----------
+  $('grid').addEventListener('click', e=>{
+    const b=e.target.closest('.tile'); if(!b) return;
+    const id=Number(b.dataset.id), day=days[cur];
+    const arr=marksFor(day).slice(), i=arr.indexOf(id);
+    if(i===-1) arr.push(id); else arr.splice(i,1);
+    if(arr.length) state.marks[day]=arr; else delete state.marks[day];
+    save();
+    try{ if(navigator.vibrate) navigator.vibrate(12); }catch(_){}
+    renderMark();
+  });
+  $('prev').onclick=()=>{ if(cur>0){ cur--; render(); } };
+  $('next').onclick=()=>{ if(cur<days.length-1){ cur++; render(); } };
+  document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ touchedTab=true; tab=b.dataset.tab; render(); window.scrollTo(0,0); });
+
+  $('saveNames').onclick=async ()=>{
+    if(!key) return;
+    const lines=$('names').value.split('\n').map(firstName).filter(Boolean);
+    const used={}, newIds=[], newNames={}, waiting=[];
+    lines.forEach(n=>{
+      const m=state.ids.find(id=>state.names[id]===n && !used[id]);
+      if(m){ used[m]=1; newIds.push(m); newNames[m]=n; }
+      else { waiting.push({n, idx:newIds.length}); newIds.push(null); }
+    });
+    // Unnamed students (after a key reset) take the retyped names in order, keeping their history.
+    const free=state.ids.filter(id=>!used[id] && !state.names[id]);
+    let next=state.nextId; state.ids.forEach(id=>{ if(id>=next) next=id+1; });
+    waiting.forEach(w=>{ const id=free.length?free.shift():next++; newIds[w.idx]=id; newNames[id]=w.n; });
+    state.ids=newIds; state.names=newNames; state.nextId=next;
+    namesBlob=await encryptNames(key, newNames);
+    save();
+    const seen={}; let dup=null; lines.forEach(n=>{ const k=n.toLowerCase(); if(seen[k]) dup=n; seen[k]=1; });
+    toast(dup ? ('Two students named '+dup+' — try '+dup+'2 to tell them apart') : ('Saved '+lines.length+' students'));
+    touchedTab=true; tab='mark'; render();
+  };
+  $('start').onchange=e=>{ if(!e.target.value) return; state.start=e.target.value; save(); days=schoolDays(); cur=pickDay(days); render(); };
+  $('sched').onclick=e=>{
+    const b=e.target.closest('.lnk'); if(!b) return;
+    const d=b.dataset.day, i=state.skip.indexOf(d);
+    if(i===-1) state.skip.push(d); else state.skip.splice(i,1);
+    save(); days=schoolDays(); cur=Math.min(cur,days.length-1); render();
+  };
+  let resetArmed=null;
+  $('reset').onclick=()=>{
+    const b=$('reset');
+    if(!resetArmed){ b.textContent='Tap again to confirm'; resetArmed=setTimeout(()=>{ resetArmed=null; b.textContent='Clear all marks'; },3000); return; }
+    clearTimeout(resetArmed); resetArmed=null; b.textContent='Clear all marks';
+    state.marks={}; save(); toast('All marks cleared'); render();
+  };
+  $('signOut').onclick=async ()=>{ await keyClear(); await auth.signOut(); };
+
+  function copyText(text){
+    const fallback=()=>{ const ta=el('textarea',{value:text}); ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){} ta.remove(); toast(ok?'Copied!':'Couldn’t copy here'); };
+    try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>toast('Copied!'), fallback); else fallback(); }catch(_){ fallback(); }
+  }
+  $('copyToday').onclick=()=>copyText(calmList(days[cur]).map(s=>s.name).join('\n'));
+  $('copyAll').onclick=()=>copyText(roster().map(s=>({n:s.name,e:earned(s.id)})).sort((a,b)=>b.e-a.e||a.n.localeCompare(b.n)).map(r=>r.n+'\t'+r.e).join('\n'));
+
+  let toastTimer;
+  function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1800); }
+
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden && appShown){ const i=days.indexOf(todayStr()); if(i>=0 && i!==cur){ cur=i; render(); } }
+  });
+})();
+
+</script>
+</body>
+</html>
